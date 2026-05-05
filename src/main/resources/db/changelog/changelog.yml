@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001_create_reservation_table
+      author: melisz
+      changes:
+        - sqlFile:
+            dbms: 'mysql, postgresql, h2'
+            path: db/changelog/001_create_reservation_table.sql
+            stripComments: true
+  - changeSet:
+      id: 002_create_room_locks
+      author: melisz
+      changes:
+        - sqlFile:
+            dbms: 'mysql, postgresql, h2'
+            path: db/changelog/002_create_room_locks.sql
+            stripComments: true
