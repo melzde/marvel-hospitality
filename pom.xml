@@ -101,6 +101,36 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<plugin>
+				<groupId>org.openapitools</groupId>
+				<artifactId>openapi-generator-maven-plugin</artifactId>
+				<version>7.22.0</version>
+				<executions>
+					<execution>
+						<id>generate-credit-card-client</id>
+						<goals>
+							<goal>generate</goal>
+						</goals>
+						<configuration>
+							<inputSpec>
+								${project.basedir}/src/main/resources/openapi/creditcardpayment_api.yaml
+							</inputSpec>
+
+							<generatorName>java</generatorName>
+							<generateModels>true</generateModels>
+							<generateApis>false</generateApis>
+							<generateSupportingFiles>false</generateSupportingFiles>
+							<library>resttemplate</library>
+							<apiPackage>com.marvelhospitality.reservation.client.payment.api</apiPackage>
+							<modelPackage>com.marvelhospitality.reservation.client.payment.model</modelPackage>
+							<configOptions>
+								<dateLibrary>java21</dateLibrary>
+								<useJakartaEe>true</useJakartaEe>
+							</configOptions>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 
