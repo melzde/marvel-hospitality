@@ -10,6 +10,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,18 +25,19 @@ class ReservationControllerTest {
 
     @Test
     public void confirmReservation() throws Exception {
+        var date = LocalDate.now();
+
         mockMvc.perform(post("/api/reservation/confirm")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {
-                            "customerName":"Test user",
-                            "roomNumber":102,
-                            "startDate":"2026-05-10",
-                            "endDate":"2026-05-15",
-                            "roomSegment":"MEDIUM",
-                            "paymentMethod":"BANK_TRANSFER",
-                            "paymentReference":"REF25"
-                        }"""))
+                .content(" {\n" +
+                        "    \"customerName\":\"Test user\",\n" +
+                        "    \"roomNumber\":403,\n" +
+                        "    \"startDate\":\""+date+"\",\n" +
+                        "    \"endDate\":\""+date.plusDays(1)+"\",\n" +
+                        "    \"roomSegment\":\"MEDIUM\",\n" +
+                        "    \"paymentMethod\":\"BANK_TRANSFER\",\n" +
+                        "    \"paymentReference\":\"REF25\"\n" +
+                        "}"))
                 .andExpect(status().is2xxSuccessful())
                 .andExpect(jsonPath("$.reservationStatus").value("PENDING_PAYMENT"))
                 .andExpect(jsonPath("$.reservationId").isNotEmpty());
