@@ -64,7 +64,7 @@ public class ReservationEntity {
 
     @Transient
     public String getReservationCode() {
-        return "P" + String.format("%07d", id);
+        return id == null ? null : "P" + String.format("%07d", id);
     }
 
     public Long getId() {

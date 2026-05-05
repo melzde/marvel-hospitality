@@ -9,10 +9,13 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
   liquibase:
     change-log: classpath:db/changelog/changelog.yml
     enabled: true
+
+credit-card-payment-service:
+  url: http://localhost:9090/host/credit-card-payment-api/payment-status

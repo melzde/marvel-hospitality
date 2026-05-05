@@ -46,7 +46,7 @@ public class ReservationService {
         roomLock.lockRoom(request.roomNumber());
         validationService.validateRequest(request);
         var reservation = reservationRepository.save(mapReservation(request));
-        log.info("Creating reservation {}: {}", reservation.getReservationCode(), request);
+        log.info("Creating reservation: {}", request);
         return reservation;
     }
 
