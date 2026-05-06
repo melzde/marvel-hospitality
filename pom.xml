@@ -119,6 +119,7 @@
 							<generatorName>java</generatorName>
 							<generateModels>true</generateModels>
 							<generateApis>false</generateApis>
+							<generateModelTests>false</generateModelTests>
 							<generateSupportingFiles>false</generateSupportingFiles>
 							<library>resttemplate</library>
 							<apiPackage>com.marvelhospitality.reservation.client.payment.api</apiPackage>
