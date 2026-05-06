@@ -2,7 +2,7 @@ spring:
   application:
     name: reservation
   datasource:
-    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:reservationdb;DB_CLOSE_DELAY=-1
     driver-class-name: org.h2.Driver
     username: sa
     password: ""
@@ -16,6 +16,30 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/changelog.yml
     enabled: true
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.marvelhospitality.reservation.domain
+    listener:
+      ack-mode: record
+    admin:
+      auto-create: false
+    properties:
+      request.timeout.ms: 5000
+      default.api.timeout.ms: 5000
+    producer:
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
 
 credit-card-payment-service:
   url: http://localhost:9090/host/credit-card-payment-api/payment-status
+
+marvel:
+  kafka:
+    bank-transfer:
+      topic: bank-transfer-test
+      groupid: marvel-reservation
