@@ -1,0 +1,173 @@
+= Solution of the Hotel Reservation (Assignment #2)
+:toc:
+:toclevels: 3
+:sectnums:
+
+== Purpose
+
+This document describes a backend-side solution for Assignment #2 - Hotel Reservation.
+The goal was to create a production-ready microservice that is buildable and able to run in a local environment using the specified tech stack.
+
+== Assignment Instructions
+The microservice should manage hotel room reservations.
+
+=== Functional requirements
+* REST API to confirm a reservation
+* Payment confirmation based on payment method
+** Cash payment is confirmed immediately
+** Credit card payment must be confirmed via REST API
+** Bank transfer payment is confirmed via a messaging service
+* Cancellation of unconfirmed reservations
+
+=== Non-functional requirements
+* Reliability: Failed messages must not block partition processing, no infinite processing loop, invalid messages must be moved to dead letter topic (DLT)
+* Data integrity: REST requests must be validated
+* Observability: Errors must be logged with sufficient context
+
+== Implementation
+Functional requirements were split into 4 stories:
+
+* REQ-001 REST endpoint for reservation
+* REQ-002 Credit card payment confirmation
+* REQ-003 Cancellation job
+* REQ-004 Kafka message consumption
+
+=== REQ-001 REST endpoint for reservation
+
+The goal of this story was to prepare a buildable project structure and implement a controller that consumes incoming requests. This story included:
+
+* Initial project structure
+* Build tool
+* Database, persistence API, ORM
+* REST controller
+* Data validation
+* Locking mechanism
+* REST exception handling
+* Testing
+* GitHub action
+
+=== Initial project structure
+The initial structure was created as Spring Boot 4 application with Java 21 as JVM. The source code is compatible with Java 25. I selected Java 21 as it is the JDK currently installed on my laptop.
+
+=== Build tool
+For build tool I chose Maven. The XML structure is easier to use than Gradle Kotlin DSL, and the performance difference for small projects is negligible.
+
+=== Database, persistence API, ORM
+The database was not part of the assignment requirements. The microservice expects that a database already exists and should connect to an existing database (microservices usually do not have a dedicated database).
+To simplify the implementation I used in-memory database H2 as replacement for a real database.
+
+To create and manage a DB structure I used Liquibase. It ensures that the table structure is consistent across all environments where the microservice is started. For changeset definition I used plain SQL. The advantage is that I have full control over commands run in database. Disadvantage is that each database has slightly different syntax so such scripts might not be usable on every DB. In terms of this project I do not expect future change of selected DB server (e.g. PostgreSQL to MySQL) and I do not expect rollback scripts requirements.
+
+For ORM I selected Hibernate since the DB structure follows the structure of entity so it simplifies data manipulation.
+
+=== REST Controller
+The REST controller is a standard Spring Web controller with exception handling that returns a Bad Request response when validation fails.
+
+=== Data validation
+Requests are initially validated using the Validation API: mandatory fields must not be null, room number must be positive number and dates must not be in the past.
+
+During processing of the request data are further validated by a business validator to ensure:
+
+* duration is at least 1 day
+* the maximum duration is at most 30 days
+* the room is not already booked for specified date range
+
+=== Locking mechanism
+To prevent unintentional bookings overlapping when two people are ordering same room for the same date I used pessimistic lock on the room to prevent scenarios such as:
+----
+Thread 1 wants to create a reservation for room 101, payment by credit card
+Thread 1 is waiting for credit card confirmation
+Thread 2 wants to create a reservation for room 101, payment by cash
+Thread 2 checks that there is no reservation
+Thread 2 confirms the reservation
+Thread 1 receives the credit card response
+Thread 1 confirms the reservation
+----
+
+and
+
+----
+Thread 1 and 2 want to create a reservation for room 101
+Thread 1 and 2 check if the room is available
+Both threads create a reservation for same room and same time
+----
+Using the lock the first thread will lock the room, creates reservation and saves it into DB. After transaction is completed the lock is released. The second thread must wait until the lock is released before continuing.
+
+Database-level locking was selected to ensure locking works even if microservice runs in multiple instances.
+
+
+=== Testing
+For testing, I used JUnit tests for services, integration tests for repositories, and MVC test for controller.
+
+=== GitHub action
+GitHub action to ensure that every pull request is automatically tested before merged.
+
+== REQ-002 Credit card payment confirmation
+The goal of this story was to implement an external call for credit card payment verification.
+
+This story included:
+
+* REST client for the payment service
+* OpenAPI POJO generator
+* Reverse proxy
+
+=== REST Client for payment service
+Client is based on Spring RestTemplate, configured as a Spring bean. Proxy settings can be configured there if required. The service URL is defined in `application.yml` and can be overridden using environment-specific configuration.
+According to the OpenAPI specification the service may return error response for 400 and 500 error codes. If such a response exists, it is logged before the exception is thrown.
+
+=== OpenAPI POJO generator
+To ensure consistency and simplification of future updates, all POJOs for request and response are generated from the provided OpenAPI.
+This approach may also be useful in the future if multiple versions of the same API must be supported simultaneously (e.g., production using v1 while the test environment uses v2).
+
+=== Reverse proxy
+For local testing I prepared reverse-proxy to simulate external server and provide predefined responses.
+
+== REQ-003 Cancellation job
+The goal of this story was to implement a cancellation job that cancels reservations with bank transfer payment method if payment was not received 2 days before the start date.
+This story included:
+
+* Scheduler
+
+=== Scheduler
+The Spring Scheduler was used to schedule the job. The cron definition is defined in `application.yml` and can be overridden.
+Data are modified directly in the database using plain SQL (without Hibernate) to improve performance.
+
+Currently, there is no lock to ensure only one instance will trigger the scheduler. This is not an issue at the moment due to small amount of modified data and operations are not conflicting, but for the future lock is recommended.
+
+== REQ-004 Kafka messages consumption
+The goal of this story was to consume messages from a Kafka topic that provides information about completed bank transfers and confirm payments in the database.
+This story included:
+
+* Kafka message consumption
+* Reservation validation
+* DLT monitoring
+
+=== Kafka message consumption
+Spring Kafka was used to consume Kafka messages, with configuration defined in `application.yml`.
+The listener container has defined error handler that moves invalid messages to a DLT. The deserialier is wrapped in an error handler to ensure that messages that don't have valid structure do not block the listener in an infinite processing loop.
+
+=== Reservation validation
+Before a reservation is updated, the following validations are performed:
+
+* the reservation exists
+* the payment method is bank transfer
+* the payment status is pending
+
+=== Monitor DLT for incorrect messages
+To support DLT monitoring there is other listener on the DLT consuming messages in raw format and logs them.
+This listener can be used to trigger alerts in monitoring dashboard and/or to handle specific scenarios such as duplicate payments.
+
+== Missing parts / Improvements
+To make the solution fully production-ready, the following improvements should be implemented:
+
+* OpenAPI generation for the controller - to simplify integration with other services and provide Swagger UI
+* Health endpoint - to validate status of the module (required by load balancer) Spring Actuator should be included and enabled in web security
+* Web security - to ensure only authorized requests are allowed
+* Prometheus metrics - to monitor reservation counts, message processing, and errors, also to have alters for exceptions or invalid messages. Definitions of dashboard and alerts should be included.
+* Archiving old records - past reservations can be periodically archived to reduce the size of the main table
+* Scheduler locking - ensure that only one instance executes scheduled jobs (e.g. using Shedlock)
+* Documentation - include documentation: Confluence page describing module, its architecture, API, configuration, links and README document describing how to run application locally
+* Load testing - to ensure there are no bottlenecks under high load
+* Code quality tools - to ensure code quality project should include Sonar, BlackDuck, Dependabot, Detekt, etc.
+* Automated version and change log generation tool (e.g. release please)
+* Pipeline and infrastructure definition - define CI/CD pipeline and infrastructure needed to run this microservice
